@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- CAT 更新紀錄: 2026-12-11 v1.6 事件與待辦新增時間區間（開始～結束時間，選填），顯示於清單與快速新增面板 -->
 <!-- CAT 更新紀錄: 2026-11-12 v1.5 新增行事曆字體大小調整（5 段：小/標準/大/特大/超大，存本機 cat_font_scale） -->
 <!-- CAT 更新紀錄: 2026-09-23 v1.4 同步 argus911/CAT 最新內容；保留回主頁按鈕/多益課程 seed 客製化 -->
 <!-- CAT 更新紀錄: 2026-09-15 v1.3 依人事總處公告更新115年(2026)放假日，含國定假日補假 (cat_holidays_2026_dgpa_v2) -->
@@ -213,6 +214,9 @@ body{font-family:'Noto Serif TC','Hiragino Sans GB',serif;background:var(--bg);c
 .form-row .form-group{flex:1;}
 
 /* DATE RANGE PICKER */
+.time-row{display:flex;gap:10px;align-items:center;}
+.time-row .form-input{flex:1;min-width:0;text-align:center;}
+.time-sep{color:var(--ink3);font-size:14px;}
 .date-range-hint{font-size:11px;color:var(--ink3);font-family:'DM Mono',monospace;margin-top:4px;}
 .date-range-row{display:flex;gap:10px;align-items:center;}
 .date-range-sep{color:var(--ink3);font-size:18px;flex-shrink:0;margin-top:14px;}
@@ -582,7 +586,7 @@ body{font-family:'Noto Serif TC','Hiragino Sans GB',serif;background:var(--bg);c
         <button class="fs-opt" data-fs="4" style="font-size:16px" onclick="setFontScale(4)">超大</button>
       </div>
     </div>
-    <div class="settings-row"><div class="settings-row-label">CAT 版本</div><div style="font-size:13px;color:var(--ink3);font-family:'DM Mono',monospace;">v3.3</div></div>
+    <div class="settings-row"><div class="settings-row-label">CAT 版本</div><div style="font-size:13px;color:var(--ink3);font-family:'DM Mono',monospace;">v3.4</div></div>
     <div class="settings-row"><div class="settings-row-label">資料儲存位置</div><div style="font-size:12px;color:var(--ink3);font-family:'DM Mono',monospace;">本機+雲端</div></div>
   </div>
 </div>
@@ -621,6 +625,15 @@ body{font-family:'Noto Serif TC','Hiragino Sans GB',serif;background:var(--bg);c
       <div class="date-range-hint">跨日事件將在行事曆顯示橫跨色條</div>
     </div>
     <div class="form-group">
+      <label class="form-label">時間區間 <span style="font-size:10px;color:var(--ink3);font-weight:normal;">（選填）</span></label>
+      <div class="time-row">
+        <input type="time" class="form-input" id="event-start-time">
+        <span class="time-sep">～</span>
+        <input type="time" class="form-input" id="event-end-time">
+      </div>
+      <div class="date-range-hint">留空=全天；只填開始時間也可以</div>
+    </div>
+    <div class="form-group">
       <label class="form-label">重複方式</label>
       <div class="repeat-toggle-wrap">
         <button class="repeat-opt active" id="repeat-yes" onclick="setRepeat(true)">🔁 每年重複</button>
@@ -654,6 +667,14 @@ body{font-family:'Noto Serif TC','Hiragino Sans GB',serif;background:var(--bg);c
     <div class="form-group">
       <label class="form-label">結束/到期日 <span style="font-size:10px;color:var(--ink3);">（選填，可橫跨多日）</span></label>
       <input type="date" class="form-input" id="todo-end-date">
+    </div>
+    <div class="form-group">
+      <label class="form-label">時間區間 <span style="font-size:10px;color:var(--ink3);">（選填）</span></label>
+      <div class="time-row">
+        <input type="time" class="form-input" id="todo-start-time">
+        <span class="time-sep">～</span>
+        <input type="time" class="form-input" id="todo-end-time">
+      </div>
     </div>
     <div class="form-group">
       <label class="form-label">優先順序</label>
@@ -1995,6 +2016,7 @@ function renderTodos(){
         <div class="todo-meta">
           <span class="priority-badge ${t.priority}">${pLabels[t.priority]||'中'}優先</span>
           ${dateDisplay?`<span>${dateDisplay}</span>`:''}
+          ${fmtTimeRange(t.startTime,t.endTime)?`<span>🕒 ${fmtTimeRange(t.startTime,t.endTime)}</span>`:''}
         </div>
       </div>
       <div style="display:flex;gap:5px;flex-shrink:0;">
@@ -2043,7 +2065,7 @@ function renderEvents(){
         <div class="event-card-icon ${typeClasses[e.type]||''}">${typeIcons[e.type]||'📌'}</div>
         <div>
           <div class="event-card-title">${e.name}</div>
-          <div class="event-card-date">${startStr}${endStr} · ${repeat}${e.note?' · '+e.note:''}</div>
+          <div class="event-card-date">${startStr}${endStr}${fmtTimeRange(e.startTime,e.endTime)?' 🕒 '+fmtTimeRange(e.startTime,e.endTime):''} · ${repeat}${e.note?' · '+e.note:''}</div>
         </div>
       </div>
       <div style="display:flex;gap:5px;flex-shrink:0;">
@@ -2085,8 +2107,8 @@ function openQuickAdd(y, m, d) {
   const evs   = getEventsForDate(y, m, d);
   const todos = getTodosForDate(y, m, d);
   const all   = [
-    ...evs.map(e => ({ id: e.id, text: e.name, type: e.type || 'custom', isEvent: true, builtin: e.builtin||false })),
-    ...todos.map(t => ({ id: t.id, text: t.text, type: 'todo', done: t.done, isEvent: false, builtin: false })),
+    ...evs.map(e => ({ id: e.id, time: fmtTimeRange(e.startTime,e.endTime), text: e.name, type: e.type || 'custom', isEvent: true, builtin: e.builtin||false })),
+    ...todos.map(t => ({ id: t.id, time: fmtTimeRange(t.startTime,t.endTime), text: t.text, type: 'todo', done: t.done, isEvent: false, builtin: false })),
   ];
 
   if (all.length > 0) {
@@ -2104,7 +2126,7 @@ function openQuickAdd(y, m, d) {
         : `<button class="btn-icon edit" onclick="closeModal('quick-add-modal');editTodo('${item.id}')" style="width:24px;height:24px;font-size:11px;" title="編輯">✏️</button>`;
       row.innerHTML = `
         <div class="qa-existing-dot" style="background:${typeColors[item.type]||'var(--accent)'}"></div>
-        <div class="qa-existing-text"${item.done?' style="text-decoration:line-through;opacity:0.5"':''}>${item.text}</div>
+        <div class="qa-existing-text"${item.done?' style="text-decoration:line-through;opacity:0.5"':''}>${item.time?'<span style="font-family:DM Mono,monospace;font-size:11px;color:var(--ink3);margin-right:6px;">'+item.time+'</span>':''}${item.text}</div>
         <div class="qa-existing-type">${typeLabels[item.type]||'事件'}</div>
         ${item.builtin?'':editBtn}
       `;
@@ -2147,6 +2169,8 @@ function openEventModal(prefillDate, editId){
     document.getElementById('event-name').value      = ev.name || '';
     document.getElementById('event-start-date').value = ev.startDate || '';
     document.getElementById('event-end-date').value   = ev.endDate !== ev.startDate ? (ev.endDate||'') : '';
+    document.getElementById('event-start-time').value = ev.startTime || '';
+    document.getElementById('event-end-time').value   = ev.endTime || '';
     document.getElementById('event-note').value       = ev.note || '';
     setRepeat(!ev.year);
     if (titleEl) titleEl.textContent = '編輯事件';
@@ -2159,6 +2183,8 @@ function openEventModal(prefillDate, editId){
     document.getElementById('event-name').value       = '';
     document.getElementById('event-start-date').value = prefillDate || '';
     document.getElementById('event-end-date').value   = prefillDate || '';
+    document.getElementById('event-start-time').value = '';
+    document.getElementById('event-end-time').value   = '';
     document.getElementById('event-note').value       = '';
     setRepeat(true);
     if (titleEl) {
@@ -2186,6 +2212,8 @@ function openTodoModal(prefillDate, editId){
     document.getElementById('todo-text-input').value  = t.text || '';
     document.getElementById('todo-start-date').value  = t.startDate || '';
     document.getElementById('todo-end-date').value    = t.endDate !== t.startDate ? (t.endDate||'') : (t.endDate||'');
+    document.getElementById('todo-start-time').value  = t.startTime || '';
+    document.getElementById('todo-end-time').value    = t.endTime || '';
     document.getElementById('todo-priority').value    = t.priority || 'medium';
     if (titleEl) titleEl.textContent = '編輯待辦事項';
     if (saveBtnEl) saveBtnEl.textContent = '儲存修改';
@@ -2194,6 +2222,8 @@ function openTodoModal(prefillDate, editId){
     document.getElementById('todo-text-input').value = '';
     document.getElementById('todo-start-date').value = prefillDate || '';
     document.getElementById('todo-end-date').value   = prefillDate || '';
+    document.getElementById('todo-start-time').value = '';
+    document.getElementById('todo-end-time').value   = '';
     document.getElementById('todo-priority').value   = 'medium';
     if (titleEl) {
       if (prefillDate) {
@@ -2228,12 +2258,26 @@ function closeModal(id){
 function selectEventType(type){state.selectedEventType=type;document.querySelectorAll('.type-tab').forEach(t=>t.classList.remove('active'));document.querySelector(`[data-type="${type}"]`).classList.add('active');}
 function setRepeat(yearly){state.repeatYearly=yearly;document.getElementById('repeat-yes').className='repeat-opt'+(yearly?' active':'');document.getElementById('repeat-no').className='repeat-opt'+(yearly?'':' active');}
 
+function fmtTimeRange(st,et){
+  if(st&&et) return st+'–'+et;
+  if(st) return st+' 起';
+  if(et) return '至 '+et;
+  return '';
+}
+function checkTimeRange(startDate,endDate,st,et){
+  // 單日且兩者皆填時，結束時間不可早於開始時間
+  if(st&&et&&(!endDate||!startDate||endDate===startDate)&&et<st){alert('結束時間不能早於開始時間');return false;}
+  return true;
+}
 function saveEvent(){
   const name=document.getElementById('event-name').value.trim();
   const startDate=document.getElementById('event-start-date').value;
   const endDate=document.getElementById('event-end-date').value;
   if(!name||!startDate){alert('請填寫事件名稱與開始日期');return;}
   if(endDate&&endDate<startDate){alert('結束日期不能早於開始日期');return;}
+  const startTime=document.getElementById('event-start-time').value;
+  const endTime=document.getElementById('event-end-time').value;
+  if(!checkTimeRange(startDate,endDate,startTime,endTime)) return;
   const note=document.getElementById('event-note').value.trim();
   const start=strToDate(startDate);
   const{events}=loadData();
@@ -2245,7 +2289,7 @@ function saveEvent(){
       events[idx]={
         ...events[idx],
         type:state.selectedEventType,name,
-        startDate,endDate:endDate||startDate,
+        startDate,endDate:endDate||startDate,startTime,endTime,
         month:start.getMonth()+1,day:start.getDate(),
         year:state.repeatYearly?null:start.getFullYear(),note
       };
@@ -2254,7 +2298,7 @@ function saveEvent(){
   } else {
     // ── NEW ──
     events.push({id:Date.now().toString(),type:state.selectedEventType,name,
-      startDate,endDate:endDate||startDate,
+      startDate,endDate:endDate||startDate,startTime,endTime,
       month:start.getMonth()+1,day:start.getDate(),
       year:state.repeatYearly?null:start.getFullYear(),note});
   }
@@ -2270,6 +2314,9 @@ function saveTodo(){
   const startDate=document.getElementById('todo-start-date').value;
   const endDate=document.getElementById('todo-end-date').value;
   if(endDate&&startDate&&endDate<startDate){alert('結束日期不能早於開始日期');return;}
+  const startTime=document.getElementById('todo-start-time').value;
+  const endTime=document.getElementById('todo-end-time').value;
+  if(!checkTimeRange(startDate,endDate,startTime,endTime)) return;
   const priority=document.getElementById('todo-priority').value;
   const{todos}=loadData();
 
@@ -2282,13 +2329,14 @@ function saveTodo(){
         text,
         startDate:startDate||endDate,
         endDate:endDate||startDate,
+        startTime,endTime,
         priority
       };
     }
     state.editingTodoId=null;
   } else {
     // ── NEW ──
-    todos.push({id:Date.now().toString(),text,startDate:startDate||endDate,endDate:endDate||startDate,priority,done:false,created:new Date().toISOString()});
+    todos.push({id:Date.now().toString(),text,startDate:startDate||endDate,endDate:endDate||startDate,startTime,endTime,priority,done:false,created:new Date().toISOString()});
   }
   saveData('cat_todos',todos);
   closeModal('todo-modal'); renderTodos(); renderCalendar();
